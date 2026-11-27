@@ -1,24 +1,54 @@
-sudo sed -i 's/#Color/Color/' /etc/pacman.conf
-sudo pacman --needed --noconfirm -Sy git openssh base-devel
+#!/usr/bin/env bash
+# Installs packages and system settings on a fresh Arch install.
+# Safe to re-run. Regenerate the lists before migrating:
+#   pacman -Qqen > pacman.txt
+#   pacman -Qqem | grep -v -- '-debug$' > yay.txt
+set -euo pipefail
+cd "$(dirname "$0")"
 
-# install yay if not installed
-if ! command -v yay; then
-	# install yay
-	git clone https://aur.archlinux.org/yay.git
-	cd yay && makepkg -si --noconfirm && cd .. && rm -rf yay
+sudo sed -i 's/^#Color/Color/' /etc/pacman.conf
+# makepkg builds a -debug package for every AUR package by default: slow and unused.
+sudo sed -i 's/^\(OPTIONS=.*\) debug/\1 !debug/' /etc/makepkg.conf
+sudo pacman --needed --noconfirm -Syu git openssh base-devel
+
+if ! command -v yay >/dev/null; then
+	tmp=$(mktemp -d)
+	git clone https://aur.archlinux.org/yay.git "$tmp/yay"
+	(cd "$tmp/yay" && makepkg -si --noconfirm)
+	rm -rf "$tmp"
 	yay -Y --gendb
 fi
 
 sudo pacman -S --needed - < pacman.txt
-yay - < pacman.txt
+yay -S --needed - < yay.txt
 
-sudo systemctl enable sshd.service
-sudo systemctl start --now sshd.service
-sudo systemctl enable avahi-daemon.service
-sudo systemctl start --now avahi-daemon.service
+sudo systemctl enable --now sshd avahi-daemon bluetooth docker NetworkManager
+systemctl --user enable --now syncthing
+# docker without sudo, uucp for serial ports (arduino, picotool), input for evdev
+sudo usermod -aG docker,uucp,input "$USER"
 
-# now edit /etc/nsswitch.conf and add this
-# mdns_minimal [NOTFOUND=return]
-# between "files" and "resolve" in the line with "hosts:"
+# Swap on zram, sized to half of RAM. The sysctls tell the kernel that swap is
+# cheap (Arch wiki, zram). The new size applies after a reboot.
+sudo tee /etc/systemd/zram-generator.conf >/dev/null <<'EOF'
+[zram0]
+zram-size = ram / 2
+compression-algorithm = zstd
+EOF
+sudo tee /etc/sysctl.d/99-vm-zram-parameters.conf >/dev/null <<'EOF'
+vm.swappiness = 180
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+vm.page-cluster = 0
+EOF
+sudo sysctl --system >/dev/null
 
-curl -LsSf https://astral.sh/uv/install.sh | sh
+# Resolve *.local hostnames via avahi.
+if ! grep -q mdns /etc/nsswitch.conf; then
+	sudo sed -i 's/^hosts: mymachines /&mdns4_minimal [NOTFOUND=return] /' /etc/nsswitch.conf
+fi
+
+# The installer would append PATH lines to ~/.bashrc, which is a file in this
+# repo; .bashrc already puts ~/.local/bin on PATH.
+if ! command -v uv >/dev/null; then
+	curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh
+fi
