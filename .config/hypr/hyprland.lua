@@ -7,7 +7,7 @@
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 -- Matched by description: through the USB-C hub the connector name changes
--- between replugs (DP-3, DP-4, DP-5).
+-- between replugs (DP-3, DP-4, DP-5). lid.sh re-applies this rule; keep in sync.
 hl.monitor({ output = "desc:LG Electronics LG HDR 5K 311NTYT3P010", mode = "3440x1440@59.973", position = "0x0", scale = 1 })
 
 -- The lid switch binds only fire on change, so a session started with the lid
@@ -49,6 +49,12 @@ hl.on("hyprland.start", function()
     -- Deferred: dispatching dpms during startup directly is undefined behaviour.
     hl.timer(function()
         hl.dispatch(hl.dsp.dpms({ action = "on" }))
+        -- eDP-1 is still lit from boot when the LG is first modeset, so
+        -- 3440x1440 gets rejected and it falls back to 1080p. Re-run the
+        -- clamshell path now that the session is up.
+        if clamshell() then
+            hl.exec_cmd("~/.config/hypr/lid.sh close")
+        end
     end, { timeout = 500, type = "oneshot" })
 end)
 
