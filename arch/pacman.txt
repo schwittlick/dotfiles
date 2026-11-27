@@ -1,5 +1,6 @@
 acpi
 alacritty
+amd-ucode
 ansible
 ansible-lint
 archiso
@@ -50,8 +51,6 @@ hyprlauncher
 hyprlock
 hyprpaper
 hyprshot
-intel-media-driver
-intel-ucode
 iwd
 keepassxc
 kitty
@@ -77,6 +76,8 @@ nmap
 noto-fonts
 nss-mdns
 nvidia-container-toolkit
+nvidia-open
+nvidia-utils
 opencv
 openssh
 openvpn
@@ -123,6 +124,7 @@ vlc
 vlc-plugin-x264
 vlc-plugins-all
 vulkan-headers
+vulkan-radeon
 waybar
 waydroid
 wayland-utils
