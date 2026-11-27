@@ -20,7 +20,6 @@ if ! command -v yay >/dev/null; then
 fi
 
 sudo pacman -S --needed - < pacman.txt
-yay -S --needed - < yay.txt
 
 sudo systemctl enable --now sshd avahi-daemon bluetooth docker NetworkManager
 systemctl --user enable --now syncthing
@@ -52,3 +51,7 @@ fi
 if ! command -v uv >/dev/null; then
 	curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh
 fi
+
+# Last: AUR builds break when upstream changes, and a failure here stops the
+# script, so everything above is done by then. Rerun the script after fixing.
+yay -S --needed - < yay.txt
